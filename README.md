@@ -60,3 +60,19 @@ py -m unittest discover -s tests -v
 Tests cover reporting totals, zero-hour and loss scenarios, date windows, filtering, SQLite CRUD, negative-value constraints, and legacy JSON migration. They use temporary databases rather than personal delivery records.
 
 The existing desktop entry point remains `py desktop_release.py`. Earlier prototypes remain available for reference.
+
+## Dashboard v2
+
+- Today, this week (Monday through today), this month, and all-time summary filters.
+- Earnings, expenses and net profit comparison chart. All-time chart displays the last 12 calendar months; summary cards include all recorded dates through today.
+- Monthly net-profit target: choose **Set goal**; zero clears it. The target is saved locally and reused each month.
+- **Back up database** creates a new SQLite snapshot in a selected folder without replacing an existing backup. Close the app before manually restoring a backup. Keep backups private.
+- Demo mode with fictional records in a temporary in-memory database:
+
+```powershell
+py desktop_release.py --demo
+```
+
+Demo edits and goals are discarded on exit. CSV exports and backups created intentionally in demo mode are retained in the chosen folder. Normal launch still uses your existing local database.
+
+Run all 15 regression tests with `py -m unittest discover -s tests -v`. Windows GUI behavior still requires manual testing.
