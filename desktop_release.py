@@ -171,6 +171,8 @@ BG = "#0B1220"
 SIDEBAR = "#09101D"
 PANEL = "#141F32"
 PANEL_2 = "#1B2940"
+ROW_ALT = "#172337"
+TRACK = "#26364B"
 BORDER = "#293851"
 TEXT = "#F2F6FC"
 MUTED = "#9BACBF"
@@ -199,7 +201,7 @@ def flat_button(parent, title, command, bg=PANEL_2, fg=TEXT, width=None):
 
 
 class DashboardApp:
-    def __init__(self, root, db):
+    def __init__(self, root, db, demo=False):
         self.root = root
         self.db = db
         self.selected_id = None
@@ -221,6 +223,12 @@ class DashboardApp:
         root.geometry("1190x750")
         root.minsize(980, 650)
         root.configure(bg=BG)
+        self.demo = demo
+        self.app_icon = tk.PhotoImage(width=32, height=32)
+        self.app_icon.put(SIDEBAR, to=(0, 0, 32, 32))
+        for x, y in ((6, 19), (13, 13), (20, 6)):
+            self.app_icon.put(ACCENT, to=(x, y, x + 5, 26))
+        root.iconphoto(True, self.app_icon)
 
         style = ttk.Style()
         style.theme_use("clam")
@@ -235,16 +243,35 @@ class DashboardApp:
         style.configure("Dark.Vertical.TScrollbar", background=PANEL_2,
                         troughcolor=PANEL, arrowcolor=TEXT, bordercolor=PANEL)
 
+        style.configure("Goal.Horizontal.TProgressbar", troughcolor=TRACK,
+                        background=ACCENT, bordercolor=TRACK,
+                        lightcolor=ACCENT, darkcolor=ACCENT, thickness=10)
+        style.configure("Dark.TCombobox", fieldbackground=PANEL_2, background=PANEL_2,
+                        foreground=TEXT, arrowcolor=TEXT, bordercolor=BORDER)
+        style.map("Dark.TCombobox", fieldbackground=[("readonly", PANEL_2)],
+                  foreground=[("readonly", TEXT)])
+        root.option_add("*TCombobox*Listbox.background", PANEL_2)
+        root.option_add("*TCombobox*Listbox.foreground", TEXT)
+        root.option_add("*TCombobox*Listbox.selectBackground", "#27556B")
+
         self.sidebar = tk.Frame(root, bg=SIDEBAR, width=215)
         self.sidebar.pack(side="left", fill="y")
         self.sidebar.pack_propagate(False)
-        add_label(self.sidebar, "DELIVERY", size=17, bold=True).pack(
-            anchor="w", padx=23, pady=(32, 0))
-        add_label(self.sidebar, "EARNINGS TRACKER", size=10, color=ACCENT,
-                  bold=True).pack(anchor="w", padx=23, pady=(0, 38))
-        self.make_nav("dashboard", "  Dashboard")
-        self.make_nav("deliveries", "  Delivery records")
-        flat_button(self.sidebar, "Back up database", self.backup_database).pack(fill="x", padx=12, pady=(14, 0))
+        brand = tk.Frame(self.sidebar, bg=SIDEBAR)
+        brand.pack(fill="x", padx=17, pady=(24, 24))
+        tk.Label(brand, image=self.app_icon, bg=SIDEBAR, bd=0).pack(side="left", padx=(0, 8))
+        brand_text = tk.Frame(brand, bg=SIDEBAR)
+        brand_text.pack(side="left")
+        add_label(brand_text, "DELIVERY", size=13, bold=True).pack(anchor="w")
+        add_label(brand_text, "EARNINGS TRACKER", size=8, color=ACCENT, bold=True).pack(anchor="w")
+        add_label(self.sidebar, "WORKSPACE", size=8, color=MUTED, bold=True).pack(anchor="w", padx=22, pady=(0, 6))
+        self.make_nav("dashboard", "▦   Overview")
+        self.make_nav("deliveries", "≡   Delivery records")
+        add_label(self.sidebar, "DATA MANAGEMENT", size=8, color=MUTED, bold=True).pack(anchor="w", padx=22, pady=(24, 5))
+        flat_button(self.sidebar, "↓   Back up database", self.backup_database).pack(fill="x", padx=12)
+        if self.demo:
+            add_label(self.sidebar, "DEMO • Fictional records", size=9, color=ACCENT,
+                      bold=True).pack(anchor="w", padx=20, pady=(20, 0))
         tk.Frame(self.sidebar, bg=SIDEBAR).pack(fill="both", expand=True)
         add_label(self.sidebar, "LOCAL DATA  •  SQLITE", size=9,
                   color=MUTED).pack(anchor="w", padx=22, pady=(0, 8))
@@ -254,7 +281,7 @@ class DashboardApp:
         self.main = tk.Frame(root, bg=BG)
         self.main.pack(side="left", fill="both", expand=True)
         header = tk.Frame(self.main, bg=BG)
-        header.pack(fill="x", padx=30, pady=(24, 15))
+        header.pack(fill="x", padx=24, pady=(18, 12))
         title_wrap = tk.Frame(header, bg=BG)
         title_wrap.pack(side="left")
         self.page_title = add_label(title_wrap, "Overview", size=23, bold=True)
@@ -267,7 +294,7 @@ class DashboardApp:
         flat_button(header, "Refresh", self.refresh).pack(side="right")
 
         self.pages = tk.Frame(self.main, bg=BG)
-        self.pages.pack(fill="both", expand=True, padx=30, pady=(0, 26))
+        self.pages.pack(fill="both", expand=True, padx=24, pady=(0, 16))
         self.build_dashboard()
         self.build_deliveries()
         self.search.trace_add("write", lambda *_: self.refresh_history())
@@ -291,11 +318,13 @@ class DashboardApp:
         wrapper = tk.Frame(parent, bg=PANEL)
         wrapper.pack(fill="both", expand=True, padx=14, pady=(6, 14))
         table = ttk.Treeview(wrapper, columns=[column[0] for column in columns],
-                             show="headings", style="Dark.Treeview")
+                             show="headings", style="Dark.Treeview", selectmode="browse")
+        table.tag_configure("even", background=PANEL)
+        table.tag_configure("odd", background=ROW_ALT)
         for key, heading, width in columns:
             table.heading(key, text=heading)
             table.column(key, width=width, minwidth=70,
-                         anchor="w" if key == "date" else "center", stretch=True)
+                         anchor="w" if key == "date" else "e", stretch=True)
         scroll = ttk.Scrollbar(wrapper, orient="vertical", command=table.yview,
                                style="Dark.Vertical.TScrollbar")
         table.configure(yscrollcommand=scroll.set)
@@ -327,6 +356,7 @@ class DashboardApp:
             cards.grid_columnconfigure(index, weight=1, uniform="stats")
             card = self.section(cards)
             card.grid(row=0, column=index, sticky="nsew", padx=(0, 12 if index < 3 else 0))
+            tk.Frame(card, bg=color, height=3).pack(fill="x")
             add_label(card, label, size=9, color=MUTED, bold=True).pack(
                 anchor="w", padx=12, pady=(12, 5))
             display = add_label(card, money(0), size=17, color=color, bold=True)
@@ -336,12 +366,21 @@ class DashboardApp:
         goal = self.section(self.dashboard)
         goal.pack(fill="x", pady=(0, 10))
         goal_row = tk.Frame(goal, bg=PANEL)
-        goal_row.pack(fill="x", padx=14, pady=9)
-        self.goal_label = add_label(goal_row, "Monthly net profit goal", size=10, bold=True)
-        self.goal_label.pack(side="left")
+        goal_row.pack(fill="x", padx=14, pady=(8, 4))
+        goal_text = tk.Frame(goal_row, bg=PANEL)
+        goal_text.pack(side="left", fill="x", expand=True)
+        add_label(goal_text, "MONTHLY NET PROFIT GOAL", size=9, color=MUTED,
+                  bold=True).pack(anchor="w")
+        self.goal_label = add_label(goal_text, "Not set", size=11, bold=True)
+        self.goal_label.pack(anchor="w", pady=(2, 0))
         flat_button(goal_row, "Set goal", self.edit_goal).pack(side="right")
-        self.goal_progress = ttk.Progressbar(goal_row, maximum=100, length=100)
-        self.goal_progress.pack(side="right", fill="x", expand=True, padx=12)
+        goal_bottom = tk.Frame(goal, bg=PANEL)
+        goal_bottom.pack(fill="x", padx=14, pady=(0, 9))
+        self.goal_progress = ttk.Progressbar(goal_bottom, maximum=100, length=100,
+                                             style="Goal.Horizontal.TProgressbar")
+        self.goal_progress.pack(side="left", fill="x", expand=True)
+        self.goal_remaining = add_label(goal_bottom, "", size=9, color=MUTED)
+        self.goal_remaining.pack(side="right", padx=(12, 0))
 
         chart_section = self.section(self.dashboard)
         chart_section.pack(fill="both", expand=True, pady=(0, 10))
@@ -351,14 +390,14 @@ class DashboardApp:
         self.chart_title.pack(side="left")
         for label, color in (("Profit", ACCENT), ("Expenses", RED), ("Earnings", BLUE)):
             add_label(chart_header, label, size=9, color=color).pack(side="right", padx=(10, 0))
-        self.chart = tk.Canvas(chart_section, bg=PANEL, highlightthickness=0, height=160)
+        self.chart = tk.Canvas(chart_section, bg=PANEL, highlightthickness=0, height=150)
         self.chart.pack(fill="both", expand=True, padx=10, pady=(3, 8))
         self.chart.bind("<Configure>", lambda _event: self.draw_chart())
 
         recent_section = self.section(self.dashboard)
-        recent_section.pack(fill="both", expand=True)
+        recent_section.pack(fill="x")
         recent_header = tk.Frame(recent_section, bg=PANEL)
-        recent_header.pack(fill="x", padx=16, pady=(14, 5))
+        recent_header.pack(fill="x", padx=14, pady=(5, 0))
         add_label(recent_header, "Recent records in selected period", size=13,
                   bold=True).pack(side="left")
         flat_button(recent_header, "View all →", lambda: self.show_page("deliveries"),
@@ -378,7 +417,7 @@ class DashboardApp:
                   bold=True).pack(side="left")
         flat_button(filters, "Export CSV", self.export_csv, bg=PANEL_2).pack(side="right", padx=(8, 0))
         period_menu = ttk.Combobox(filters, textvariable=self.period,
-                                   state="readonly", width=13,
+                                   state="readonly", width=13, style="Dark.TCombobox",
                                    values=("All dates", "Today", "This week", "This month"))
         period_menu.pack(side="right", padx=(8, 0))
         period_menu.bind("<<ComboboxSelected>>", lambda _event: self.refresh_history())
@@ -549,14 +588,17 @@ class DashboardApp:
         rows = [r for r in rows if date.fromisoformat(r["date"]) <= today]
         for key, value in summarize(rows).items():
             self.stats[key].config(text=money(value))
+            if key == "profit":
+                self.stats[key].config(fg=ACCENT if value >= 0 else RED)
         for key, button in self.period_buttons.items():
             button.config(bg=ACCENT if key == period else PANEL_2,
                           fg=SIDEBAR if key == period else TEXT)
         for item in self.recent_table.get_children():
             self.recent_table.delete(item)
-        for record in rows[:5]:
+        for index, record in enumerate(rows[:5]):
             expenses = record["fuel"] + record["expenses"]
-            self.recent_table.insert("", "end", iid=str(record["id"]), values=(
+            self.recent_table.insert("", "end", iid=str(record["id"]),
+                                     tags=("odd" if index % 2 else "even",), values=(
                 record["date"], money(record["earnings"]), money(expenses),
                 money(record["earnings"] - expenses)))
         self.refresh_goal()
@@ -566,9 +608,11 @@ class DashboardApp:
         target = self.db.get_goal()
         profit, remaining, percent = monthly_goal_progress(self.last_records, target)
         if target:
-            self.goal_label.config(text=f"Monthly net goal: {money(profit)} / {money(target)}  ({percent:.0f}%)")
+            self.goal_label.config(text=f"{money(profit)} / {money(target)}  ·  {percent:.0f}%")
+            self.goal_remaining.config(text=f"{money(remaining)} remaining" if remaining else "Goal achieved!")
         else:
-            self.goal_label.config(text="Monthly net profit goal: not set")
+            self.goal_label.config(text="Set a target to track your progress")
+            self.goal_remaining.config(text="No target")
         self.goal_progress["value"] = max(0, min(100, percent))
 
     def edit_goal(self):
@@ -602,9 +646,10 @@ class DashboardApp:
             return
         for item in self.history_table.get_children():
             self.history_table.delete(item)
-        for record in self.filtered_records():
+        for index, record in enumerate(self.filtered_records()):
             net_profit = record["earnings"] - record["fuel"] - record["expenses"]
-            self.history_table.insert("", "end", iid=str(record["id"]), values=(
+            self.history_table.insert("", "end", iid=str(record["id"]),
+                                      tags=("odd" if index % 2 else "even",), values=(
                 record["date"], money(record["earnings"]), money(record["fuel"]),
                 money(record["expenses"]), f'{record["hours"]:g}', money(net_profit)))
         # The selected row may disappear when filters change.
@@ -621,39 +666,68 @@ class DashboardApp:
             return
         period = self.dashboard_period.get()
         series = report_series(self.last_records, period)
-        self.chart_title.config(text="Income performance · last 12 months" if period == "All dates"
-                                else "Income performance · " + period.lower())
+        self.reset_chart_title()
         keys = ("earnings", "expenses", "profit")
         colors = (BLUE, RED, ACCENT)
         values = [summary[key] for _, summary in series for key in keys]
-        low, high = min(0, *values), max(0, *values)
-        if high == low:
-            high = 1
-        left, right, top, bottom = 64, width - 12, 12, height - 25
+        raw_low, raw_high = min(0, *values), max(0, *values)
+        extent = raw_high - raw_low
+        step = 1.0
+        if extent > 0:
+            approximate = extent / 4
+            power = 10 ** math.floor(math.log10(approximate))
+            step = next((multiple * power for multiple in (1, 2, 5, 10)
+                         if multiple * power >= approximate), 10 * power)
+        low = math.floor(raw_low / step) * step
+        high = math.ceil(raw_high / step) * step
+        if high <= low:
+            high = low + step
+        left, right, top, bottom = 74, width - 18, 17, height - 27
+
         def y(value):
             return top + (high - value) * (bottom - top) / (high - low)
-        for value in sorted(set((low, 0, high))):
+
+        tick_count = int(round((high - low) / step))
+        for i in range(tick_count + 1):
+            value = low + i * step
             yy = y(value)
-            canvas.create_line(left, yy, right, yy, fill=BORDER, dash=(3, 4))
-            canvas.create_text(left - 6, yy, text=f"{value:,.0f}", anchor="e",
-                               fill=MUTED, font=(FONT, 8))
+            canvas.create_line(left, yy, right, yy, fill=BORDER,
+                               dash=(3, 4) if abs(value) > step / 100 else ())
+            label = f"{value:,.2f}".rstrip("0").rstrip(".") if step < 1 else f"{value:,.0f}"
+            canvas.create_text(left - 8, yy, text=label, anchor="e",
+                               fill=MUTED, font=(FONT, 9))
         space = (right - left) / len(series)
-        bar = min(23, space * 0.24)
-        skip = max(1, math.ceil(48 / space))
+        bar = min(76 if len(series) == 1 else 38, space * 0.25)
+        skip = max(1, math.ceil(56 / space))
         for index, (label, summary) in enumerate(series):
             x = left + space * (index + 0.5)
             for j, key in enumerate(keys):
                 value = summary[key]
                 if value:
                     cx = x + (j - 1) * bar
-                    canvas.create_rectangle(cx - bar * 0.44, min(y(0), y(value)),
-                                            cx + bar * 0.44, max(y(0), y(value)),
-                                            fill=colors[j], outline="")
+                    y1, y2 = sorted((y(0), y(value)))
+                    item = canvas.create_rectangle(cx - bar * 0.44, y1,
+                                                  cx + bar * 0.44, max(y1 + 1, y2),
+                                                  fill=colors[j], outline="")
+                    tooltip = f"{label} · {key.title()}: {money(value)}"
+                    canvas.tag_bind(item, "<Enter>",
+                                    lambda event, text=tooltip: self.chart_title.config(text=text))
+                    canvas.tag_bind(item, "<Leave>",
+                                    lambda event: self.reset_chart_title())
+                    if len(series) == 1 and height >= 130:
+                        label_y = y1 - 7 if value > 0 else y2 + 7
+                        canvas.create_text(cx, label_y, text=f"{value:,.0f}",
+                                           fill=TEXT, font=(FONT, 9))
             if index % skip == 0:
-                canvas.create_text(x, bottom + 12, text=label, fill=MUTED, font=(FONT, 8))
+                canvas.create_text(x, bottom + 13, text=label, fill=MUTED, font=(FONT, 9))
         if not any(values):
             canvas.create_text((left + right) / 2, (top + bottom) / 2,
-                               text="No financial activity in this chart period", fill=MUTED, font=(FONT, 10))
+                               text="No financial activity in this chart period", fill=MUTED, font=(FONT, 11))
+
+    def reset_chart_title(self):
+        period = self.dashboard_period.get()
+        self.chart_title.config(text="Income performance · last 12 months" if period == "All dates"
+                                else "Income performance · " + period.lower())
 
     def export_csv(self):
         records = self.filtered_records()
@@ -695,7 +769,7 @@ def main():
             db.set_goal(12000)
         else:
             db = DeliveryDatabase()
-        DashboardApp(root, db)
+        DashboardApp(root, db, demo=demo_folder is not None)
         if demo_folder is not None:
             root.title("Delivery Earnings Tracker | DEMO — fictional records")
         root.mainloop()
