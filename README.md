@@ -46,3 +46,17 @@ Future improvements
 - A web version using React and a Python API
 Status
 The Python dashboard runs locally. A standalone Windows executable is not yet provided as a GitHub release.
+
+## Development and testing
+
+The development branch introduces `tracker_core.py`, a UI-independent reporting module used by the desktop dashboard. It contains summary calculations, rolling daily earnings, and date filtering. The monthly filter excludes future dates, consistent with the weekly filter.
+
+Run the regression suite from the repository root with Python 3 and Tkinter installed:
+
+```powershell
+py -m unittest discover -s tests -v
+```
+
+Tests cover reporting totals, zero-hour and loss scenarios, date windows, filtering, SQLite CRUD, negative-value constraints, and legacy JSON migration. They use temporary databases rather than personal delivery records.
+
+The existing desktop entry point remains `py desktop_release.py`. Earlier prototypes remain available for reference.
