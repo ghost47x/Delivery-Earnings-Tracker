@@ -7,7 +7,8 @@ import unittest
 from datetime import date
 from pathlib import Path
 
-from tracker_core import summarize, daily_earnings, filter_records
+from tracker_core import (summarize, daily_earnings, filter_records,
+                          report_series, monthly_goal_progress)
 from desktop_release import DeliveryDatabase
 
 
@@ -54,6 +55,35 @@ class ReportingTests(unittest.TestCase):
             filter_records(rows, period="Unknown")
 
 
+    def test_today_filter(self):
+        rows = [record(day="2026-12-03"), record(day="2026-12-04")]
+        self.assertEqual(filter_records(rows, period="Today", today=date(2026, 12, 3)), rows[:1])
+
+    def test_daily_series_includes_expenses_and_negative_profit(self):
+        rows = [record(earnings=50), record(day="2026-12-04")]
+        series = report_series(rows, "This month", date(2026, 12, 3))
+        self.assertEqual([label for label, _ in series], ["12/01", "12/02", "12/03"])
+        self.assertEqual(series[-1][1]["profit"], -100)
+        self.assertEqual(series[-1][1]["expenses"], 150)
+        self.assertEqual(series[0][1]["earnings"], 0)
+
+    def test_all_dates_series_uses_twelve_months(self):
+        rows = [record(day="2025-12-01"), record(day="2026-01-01"),
+                record(day="2026-12-03"), record(day="2026-12-04")]
+        series = report_series(rows, "All dates", date(2026, 12, 3))
+        self.assertEqual(len(series), 12)
+        self.assertEqual(series[0][1]["earnings"], 700)
+        self.assertEqual(series[-1][1]["earnings"], 700)
+        self.assertEqual(sum(s["earnings"] for _, s in series), 1400)
+
+    def test_monthly_goal_uses_net_profit(self):
+        rows = [record(), record(day="2026-11-30"), record(day="2026-12-04")]
+        today = date(2026, 12, 3)
+        self.assertEqual(monthly_goal_progress(rows, 1000, today), (550, 450, 55))
+        self.assertEqual(monthly_goal_progress(rows, 0, today), (550, 0, 0))
+        self.assertEqual(monthly_goal_progress(rows, 500, today)[1], 0)
+
+
 class DatabaseTests(unittest.TestCase):
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()
@@ -97,6 +127,33 @@ class DatabaseTests(unittest.TestCase):
             DeliveryDatabase(self.db_path, self.legacy_path)
         self.legacy_path.write_text(json.dumps([record()]), encoding="utf-8")
         self.assertEqual(len(self.open_db().get_all()), 1)
+
+
+    def test_goal_persists_and_can_be_cleared(self):
+        db = self.open_db()
+        self.assertEqual(db.get_goal(), 0)
+        db.set_goal(12000)
+        reopened = self.open_db()
+        self.assertEqual(reopened.get_goal(), 12000)
+        reopened.set_goal(0)
+        self.assertEqual(db.get_goal(), 0)
+        with self.assertRaises(ValueError):
+            db.set_goal(float("nan"))
+
+    def test_backup_is_independent_and_unique(self):
+        db = self.open_db()
+        db.add(record())
+        db.set_goal(12000)
+        first = db.backup(self.folder.name)
+        db.add(record())
+        second = db.backup(self.folder.name)
+        self.assertNotEqual(first, second)
+        conn = sqlite3.connect(first)
+        try:
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM deliveries").fetchone()[0], 1)
+            self.assertEqual(conn.execute("SELECT value FROM app_settings WHERE key='monthly_goal'").fetchone()[0], "12000")
+        finally:
+            conn.close()
 
 
 if __name__ == "__main__":
