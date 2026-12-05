@@ -22,6 +22,8 @@ from datetime import date, timedelta
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
+from tracker_core import summarize, daily_earnings, filter_records
+
 # PyInstaller unpacks --onefile bundles to a temporary directory.
 # Use the executable's folder rather than the temporary directory so that
 # database changes persist after the application closes.
@@ -476,16 +478,7 @@ class DashboardApp:
         except sqlite3.Error as error:
             messagebox.showerror("Database error", str(error))
             return
-        total_earnings = sum(r["earnings"] for r in self.last_records)
-        total_expenses = sum(r["fuel"] + r["expenses"] for r in self.last_records)
-        total_hours = sum(r["hours"] for r in self.last_records)
-        net_profit = total_earnings - total_expenses
-        for key, value in {
-            "earnings": total_earnings,
-            "expenses": total_expenses,
-            "profit": net_profit,
-            "hourly": net_profit / total_hours if total_hours else 0,
-        }.items():
+        for key, value in summarize(self.last_records).items():
             self.stats[key].config(text=money(value))
 
         for item in self.recent_table.get_children():
@@ -500,23 +493,7 @@ class DashboardApp:
         self.draw_chart()
 
     def filtered_records(self):
-        query = self.search.get().strip().lower()
-        today = date.today()
-        start_week = today - timedelta(days=today.weekday())
-        records = []
-        for r in self.last_records:
-            if query and query not in r["date"].lower():
-                continue
-            try:
-                d = date.fromisoformat(r["date"])
-            except ValueError:
-                continue
-            if self.period.get() == "This week" and not (start_week <= d <= today):
-                continue
-            if self.period.get() == "This month" and not (d.year == today.year and d.month == today.month):
-                continue
-            records.append(r)
-        return sorted(records, key=lambda r: (r["date"], r["id"]), reverse=True)
+        return filter_records(self.last_records, self.search.get(), self.period.get())
 
     def refresh_history(self):
         if not hasattr(self, "history_table"):
@@ -541,10 +518,7 @@ class DashboardApp:
         height = max(canvas.winfo_height(), 190)
         today = date.today()
         days = [today - timedelta(days=6 - i) for i in range(7)]
-        totals = {day.isoformat(): 0.0 for day in days}
-        for r in self.last_records:
-            if r["date"] in totals:
-                totals[r["date"]] += r["earnings"]
+        totals = daily_earnings(self.last_records, today)
         max_value = max(totals.values(), default=0)
         left, right, top, bottom = 18, width - 18, 26, height - 36
         grid_height = bottom - top
