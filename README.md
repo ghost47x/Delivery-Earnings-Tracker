@@ -8,6 +8,12 @@ Built as a computer science portfolio project inspired by real delivery work. Th
 ![SQLite](https://img.shields.io/badge/Database-SQLite-003B57?logo=sqlite&logoColor=white)
 ![Windows](https://img.shields.io/badge/Platform-Windows-0078D4)
 
+## Application preview
+
+![Delivery Earnings Tracker dashboard in demo mode with fictional data](dashboard.png)
+
+*Dashboard running in demo mode; no personal delivery data is shown.*
+
 ## Features
 
 - **Dashboard:** earnings, fuel and other expenses, net profit, and profit per hour.
