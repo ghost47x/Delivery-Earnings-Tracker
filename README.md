@@ -30,7 +30,7 @@ All-time summary cards include all historical records through today; the all-tim
 Requirements: Python 3.10 or later with Tkinter, Git, and Windows. The application itself uses only Python standard-library modules.
 
 ```powershell
-git clone --branch development/v2 https://github.com/ghost47x/Delivery-Earnings-Tracker.git
+git clone https://github.com/ghost47x/Delivery-Earnings-Tracker.git
 cd Delivery-Earnings-Tracker
 py desktop_release.py --demo
 ```
@@ -90,7 +90,7 @@ Personal records remain local. The repository excludes database files, legacy pe
 
 ## Release status
 
-Version 2.0 is in release preparation on `development/v2`. A downloadable executable has not yet been published. See [GitHub Releases](https://github.com/ghost47x/Delivery-Earnings-Tracker/releases) for published versions.
+Version 2.0 source code is ready for use. A downloadable executable has not yet been published. See [GitHub Releases](https://github.com/ghost47x/Delivery-Earnings-Tracker/releases) for published versions.
 
 ## Author
 
